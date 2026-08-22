@@ -33,7 +33,10 @@ const requiredText = z.string().trim().min(1);
 const paperclipConfigSchema = z.object({
   baseUrl: requiredText,
   companyId: requiredText,
-  projectId: z.string().trim().optional(),
+  // The task-bridge key is scoped to one Paperclip project. Requiring that
+  // scope locally keeps an incomplete bridge configuration from falling back
+  // to company-wide root creation.
+  projectId: requiredText,
   chiefAgentId: requiredText,
   apiKeyEnv: requiredText.default("PAPERCLIP_TASK_BRIDGE_KEY"),
   pollIntervalMs: z.number().finite().positive().default(DEFAULT_POLL_MS),
@@ -264,7 +267,7 @@ export const PaperclipDriver: ProviderDriver<PaperclipConfig> = {
               originFingerprint: fingerprint,
               idempotencyKey: fingerprint,
             };
-            if (config.projectId) Object.assign(body, { projectId: config.projectId });
+            Object.assign(body, { projectId: config.projectId });
             const issue = await request(`/companies/${encodeURIComponent(config.companyId)}/issues`, issueCreatedSchema, {
               method: "POST",
               body,

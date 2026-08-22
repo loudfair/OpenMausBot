@@ -253,6 +253,20 @@ describe("PaperclipDriver", () => {
     expect(PaperclipDriver.metadata.supportsMultipleInstances).not.toBe(true);
   });
 
+  it("fails setup when the root bridge has no project scope", async () => {
+    await expect(PaperclipDriver.create({
+      instanceId: "paperclip-no-project",
+      displayName: "Paperclip Chief",
+      environment: { PAPERCLIP_TASK_BRIDGE_KEY: "secret-never-log" },
+      enabled: true,
+      config: {
+        baseUrl: "https://paperclip.example.test",
+        companyId: "company-1",
+        chiefAgentId: "chief-1",
+      },
+    })).rejects.toThrow();
+  });
+
   it("cancels the scoped issue and never creates agents", async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     let releaseRead: (() => void) | undefined;
