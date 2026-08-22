@@ -222,6 +222,13 @@ export interface ConfigStatus {
   vps: { configured: boolean; sshAlias: string };
   rooms: { turnTimeoutMinutes: number };
   opencodeGo?: { configured: boolean };
+  paperclip?: {
+    configured: boolean;
+    baseUrl: string;
+    companyId: string;
+    projectId: string;
+    chiefAgentId: string;
+  };
   /** Voice (ElevenLabs). `configured` = a key is saved; `ready` = a key AND
    * a voice, which is what it takes to actually speak. The key itself is
    * never echoed back. */
@@ -232,7 +239,7 @@ export interface ConfigStatus {
 
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "xai" | "composio" | "box" | "vps" | "rooms" | "opencodeGo" | "tts" | "profile"
+  "xai" | "composio" | "box" | "vps" | "rooms" | "opencodeGo" | "paperclip" | "tts" | "profile"
 >;
 
 export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
@@ -243,6 +250,7 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     vps: frame.vps,
     rooms: frame.rooms,
     opencodeGo: frame.opencodeGo,
+    paperclip: frame.paperclip,
     tts: frame.tts,
     profile: frame.profile,
   };

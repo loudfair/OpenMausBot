@@ -13,6 +13,7 @@ describe("workspace credential migration", () => {
       box: { token: "box-secret" },
       tts: { key: "tts-secret", voice: "narrator" },
       opencodeGo: { apiKey: "ocg-secret" },
+      paperclip: { taskBridgeKey: "pc-secret", baseUrl: "https://paperclip.example.test" },
       profile: { name: "Ada" },
     };
     const result = migrateWorkspaceCredentials(config, {});
@@ -23,6 +24,7 @@ describe("workspace credential migration", () => {
       boxToken: "box-secret",
       ttsKey: "tts-secret",
       opencodeGoApiKey: "ocg-secret",
+      paperclipTaskBridgeKey: "pc-secret",
     });
     // secrets are DELETED (not blanked) so "" stays meaningful as "cleared";
     // non-secret siblings (endpoint url, chosen voice) stay in the file
@@ -31,6 +33,7 @@ describe("workspace credential migration", () => {
       box: {},
       tts: { voice: "narrator" },
       opencodeGo: {},
+      paperclip: { baseUrl: "https://paperclip.example.test" },
       profile: { name: "Ada" },
     });
     // inputs are never mutated — main.mjs decides which files to rewrite
@@ -95,6 +98,7 @@ describe("workspace credential env", () => {
         boxToken: "box-secret",
         ttsKey: "tts-secret",
         opencodeGoApiKey: "ocg-secret",
+        paperclipTaskBridgeKey: "pc-secret",
         composioApiKey: "ak_handled-separately",
       }),
     ).toEqual({
@@ -102,6 +106,7 @@ describe("workspace credential env", () => {
       BOX_TOKEN: "box-secret",
       OMB_TTS_KEY: "tts-secret",
       OPENCODE_API_KEY: "ocg-secret",
+      PAPERCLIP_TASK_BRIDGE_KEY: "pc-secret",
     });
   });
 

@@ -170,23 +170,49 @@ describe("OpenCode Go configuration", () => {
 });
 
 describe("credential env narrowing", () => {
+  it("builds one Paperclip Chief instance from the non-secret connection settings", () => {
+    const instances = instanceConfigs({
+      paperclip: {
+        taskBridgeKey: "SECRET-PC",
+        baseUrl: "https://paperclip.example.test",
+        companyId: "company-1",
+        projectId: "project-1",
+        chiefAgentId: "chief-1",
+      },
+    });
+    expect(instances.paperclip).toMatchObject({
+      driver: "paperclip",
+      displayName: "Paperclip Chief",
+      environment: { PAPERCLIP_TASK_BRIDGE_KEY: "SECRET-PC" },
+      config: {
+        baseUrl: "https://paperclip.example.test",
+        companyId: "company-1",
+        projectId: "project-1",
+        chiefAgentId: "chief-1",
+      },
+    });
+  });
+
   it("injects each credential only into the driver that consumes it", () => {
     const cfg: AppConfig = {
       xai: { key: "SECRET-XAI" },
       box: { token: "SECRET-BOX" },
       opencodeGo: { apiKey: "SECRET-OCG" },
+      paperclip: { taskBridgeKey: "SECRET-PC" },
       instances: {
         grokApi: { driver: "grok" },
         computer: { driver: "boxAgent" },
         opencode: { driver: "opencodeGo" },
         claude: { driver: "claudeAgent" },
         codex: { driver: "codex" },
+        paperclip: { driver: "paperclip" },
       },
     };
     const instances = instanceConfigs(cfg);
     expect(instances.grokApi.environment).toEqual({ XAI_API_KEY: "SECRET-XAI" });
     expect(instances.computer.environment).toEqual({ BOX_TOKEN: "SECRET-BOX" });
     expect(instances.opencode.environment).toEqual({ OPENCODE_API_KEY: "SECRET-OCG" });
+    expect(instances.paperclip.environment).toEqual({ PAPERCLIP_TASK_BRIDGE_KEY: "SECRET-PC" });
     // engines that bring their own login receive NO workspace credential
     expect(instances.claude.environment).toEqual({});
     expect(instances.codex.environment).toEqual({});

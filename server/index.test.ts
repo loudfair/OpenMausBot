@@ -994,6 +994,26 @@ describe("harness HTTP API", () => {
     expect(nothing.status).toBe(400);
   });
 
+  it("refuses to persist a Paperclip task-bridge key outside external secret storage", async () => {
+    const rejected = await api("PUT", "/api/config", {
+      paperclip: { taskBridgeKey: "pc-plaintext-forbidden" },
+    });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.error).toContain("protected credential store");
+
+    const saved = await api("PUT", "/api/config?secretStorage=external", {
+      paperclip: { taskBridgeKey: "pc-external-only" },
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.paperclip.configured).toBe(true);
+
+    const disk = JSON.parse(readFileSync(join(home, ".openmausbot", "config.json"), "utf8"));
+    expect(disk.paperclip).toEqual({ taskBridgeKey: "" });
+    expect(JSON.stringify(disk)).not.toContain("pc-external-only");
+
+    await api("PUT", "/api/config?secretStorage=external", { paperclip: { taskBridgeKey: "" } });
+  });
+
   it("validates and persists the global room turn timeout", async () => {
     const before = await api("GET", "/api/config");
     expect(before.status).toBe(200);

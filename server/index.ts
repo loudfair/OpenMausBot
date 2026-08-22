@@ -2137,6 +2137,13 @@ function configStatus() {
     box: { configured: Boolean(cfg.box?.token) },
     vps: { configured: Boolean(vpsSshAlias(cfg)), sshAlias: vpsSshAlias(cfg) ?? "" },
     opencodeGo: { configured: Boolean(cfg.opencodeGo?.apiKey) },
+    paperclip: {
+      configured: Boolean(cfg.paperclip?.taskBridgeKey),
+      baseUrl: cfg.paperclip?.baseUrl ?? "",
+      companyId: cfg.paperclip?.companyId ?? "",
+      projectId: cfg.paperclip?.projectId ?? "",
+      chiefAgentId: cfg.paperclip?.chiefAgentId ?? "",
+    },
     // the chosen voice is a setting, not a secret; the key is reported the
     // same configured-or-not way as every other credential
     tts: tts.describeVoice(cfg),
@@ -3695,6 +3702,10 @@ const server = createServer(async (req, res) => {
       const body = await readBody(req);
       const patch = parseConfigPatch(body);
       if (!Object.keys(patch).length) return json(res, 400, { error: "nothing to save" });
+      const externalSecretStorage = url.searchParams.get("secretStorage") === "external";
+      if (patch.paperclip?.taskBridgeKey !== undefined && !externalSecretStorage) {
+        return json(res, 400, { error: "Paperclip credentials require the protected credential store" });
+      }
       if (providerConfigBusy) return json(res, 409, { error: "provider settings are already being updated" });
       if (patch.vps !== undefined) {
         const currentAlias = vpsSshAlias(cfg);
@@ -3736,7 +3747,6 @@ const server = createServer(async (req, res) => {
         const check = await tts.verifyKey(newTts.key.trim());
         if (!check.ok) return json(res, 400, { error: check.message });
       }
-      const externalSecretStorage = url.searchParams.get("secretStorage") === "external";
       if (externalSecretStorage) {
         // The packaged Electron caller commits supplied credentials to the
         // OS-encrypted store before entering this route. Persist every
@@ -3748,6 +3758,7 @@ const server = createServer(async (req, res) => {
         if (persisted.composio?.apiKey !== undefined) persisted.composio.apiKey = "";
         if (persisted.box?.token !== undefined) persisted.box.token = "";
         if (persisted.opencodeGo?.apiKey !== undefined) persisted.opencodeGo.apiKey = "";
+        if (persisted.paperclip?.taskBridgeKey !== undefined) persisted.paperclip.taskBridgeKey = "";
         if (persisted.tts?.key !== undefined) persisted.tts.key = "";
         saveConfig(persisted);
         syncCredentialEnv(patch);

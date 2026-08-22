@@ -5,8 +5,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, CircleHelp, ExternalLink, Loader2, TriangleAlert } from "lucide-react";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
+import { saveCredential } from "./credential-save";
 
-export type ConfigSection = "composio" | "box" | "opencodeGo";
+export type ConfigSection = "composio" | "box" | "opencodeGo" | "paperclip";
 
 const SECTIONS: Record<
   ConfigSection,
@@ -18,12 +19,10 @@ const SECTIONS: Record<
   },
   box: { body: (v) => ({ box: { token: v } }), flag: (c) => c.box.configured },
   opencodeGo: { body: (v) => ({ opencodeGo: { apiKey: v } }), flag: (c) => c.opencodeGo?.configured ?? false },
-};
-
-const ELECTRON_CREDENTIAL: Record<ConfigSection, "composioApiKey" | "boxToken" | "opencodeGoApiKey"> = {
-  composio: "composioApiKey",
-  box: "boxToken",
-  opencodeGo: "opencodeGoApiKey",
+  paperclip: {
+    body: (v) => ({ paperclip: { taskBridgeKey: v } }),
+    flag: (c) => c.paperclip?.configured ?? false,
+  },
 };
 
 const CREDENTIALS: Record<
@@ -62,6 +61,15 @@ const CREDENTIALS: Record<
     href: "https://opencode.ai/docs/go/",
     linkLabel: "Open OpenCode Go setup guide",
     optional: true,
+  },
+  paperclip: {
+    label: "Paperclip task-bridge key",
+    placeholder: "Paste the scoped task-bridge key",
+    description: "Connect this interface only to Paperclip's Chief. The key must be scoped to one company and must not grant agent creation or global tools.",
+    href: "https://github.com/paperclipai/paperclip/blob/main/docs/api/authentication.md",
+    linkLabel: "Paperclip authentication guide",
+    optional: true,
+    warning: "Do not use a board session or unrestricted agent key.",
   },
 };
 
@@ -156,12 +164,12 @@ export function ApiKeyRow({
     if (saving || (!value.trim() && !configured)) return;
     setSaving(true);
     setError(null);
-    const request = window.ogb?.setCredential
-      ? window.ogb.setCredential(ELECTRON_CREDENTIAL[section], value.trim())
-      : api("/api/config", {
+    const request = saveCredential(section, value.trim(), window.ogb?.setCredential, (body) =>
+      api("/api/config", {
           method: "PUT",
-          body: JSON.stringify(SECTIONS[section].body(value.trim())),
-        });
+          body: JSON.stringify(body),
+        }),
+    );
     request
       .then((status: ConfigStatus) => {
         dispatch({ type: "configStatus", config: status });
@@ -292,6 +300,56 @@ export function VpsConnection() {
         </button>
       </div>
       {error && <div className="mt-1 text-[12px] text-danger">{error}</div>}
+    </div>
+  );
+}
+
+/** Non-secret route from this UI to exactly one Paperclip Chief. */
+export function PaperclipConnection() {
+  const { state, dispatch } = useStore();
+  const [fields, setFields] = useState({ baseUrl: "", companyId: "", projectId: "", chiefAgentId: "" });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFields({
+      baseUrl: state.config?.paperclip?.baseUrl ?? "",
+      companyId: state.config?.paperclip?.companyId ?? "",
+      projectId: state.config?.paperclip?.projectId ?? "",
+      chiefAgentId: state.config?.paperclip?.chiefAgentId ?? "",
+    });
+  }, [state.config?.paperclip]);
+
+  const save = () => {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    api("/api/config", {
+      method: "PUT",
+      body: JSON.stringify({ paperclip: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.trim()])) }),
+    })
+      .then((status: ConfigStatus) => dispatch({ type: "configStatus", config: status }))
+      .catch((e) => setError(e.message))
+      .finally(() => setSaving(false));
+  };
+
+  const inputClass = "w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-secondary focus:border-hairline focus:outline-none";
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="text-[12px] leading-relaxed text-ink-secondary">
+        One front door only: messages go to Paperclip Chief; worker creation and delegation stay inside Paperclip.
+      </div>
+      <input className={inputClass} value={fields.baseUrl} onChange={(e) => setFields({ ...fields, baseUrl: e.target.value })} placeholder="https://paperclip.example.com" aria-label="Paperclip URL" />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <input className={inputClass} value={fields.companyId} onChange={(e) => setFields({ ...fields, companyId: e.target.value })} placeholder="Company ID" aria-label="Paperclip company ID" />
+        <input className={inputClass} value={fields.projectId} onChange={(e) => setFields({ ...fields, projectId: e.target.value })} placeholder="Project ID (optional)" aria-label="Paperclip project ID" />
+        <input className={inputClass} value={fields.chiefAgentId} onChange={(e) => setFields({ ...fields, chiefAgentId: e.target.value })} placeholder="Chief agent ID" aria-label="Paperclip Chief agent ID" />
+      </div>
+      <button onClick={save} disabled={saving} className="self-end rounded-lg bg-raised px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50">
+        {saving ? "Saving…" : "Save Paperclip route"}
+      </button>
+      {error && <div className="text-[12px] text-danger">{error}</div>}
+      <ApiKeyRow section="paperclip" />
     </div>
   );
 }
